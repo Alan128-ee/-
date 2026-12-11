@@ -10,7 +10,7 @@ const modules={
  'react-dom/client':'module.exports = require("react-dom");',
  './style.css':''
 };
-for(const name of ['main.tsx','mission.ts','config.ts','signal-sync.ts']){
+for(const name of ['main.tsx','mission.ts','config.ts','signal-sync.ts','orbital-core.tsx']){
  const result=ts.transpileModule(read('src/'+name),{fileName:name,reportDiagnostics:true,compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,esModuleInterop:true}});
  if(result.diagnostics?.some(d=>d.category===ts.DiagnosticCategory.Error))throw Error(result.diagnostics.map(d=>ts.flattenDiagnosticMessageText(d.messageText,' ')).join('\n'));
  modules['./'+name]=result.outputText;
