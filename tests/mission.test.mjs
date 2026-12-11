@@ -59,3 +59,30 @@ test('configured hashes and case-sensitive verification',async()=>{
  const hash=createHash('sha256').update('TEST123').digest('hex');
  assert.equal(await checkCode('TEST123',hash),'correct');assert.equal(await checkCode('test123',hash),'wrong');assert.equal(await checkCode('  TEST123  ',hash),'correct');assert.equal(await checkCode('',hash),'empty');assert.equal(await checkCode('123',null),'unconfigured');
 });
+
+// Signal synchronization is independent of the existing mission/timing rules.
+import {createSyncChallenge,completeSync,syncMatch,axisMatch,wavePath,SYNC_AXES,SYNC_THRESHOLD,isSyncAssist} from '../src/signal-sync.ts';
+test('signal sync starts randomized, within range, and never already solved',()=>{
+ let seed=8123;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/2**32};
+ for(const assist of [false,true])for(let i=0;i<2000;i++){
+  const {target,value}=createSyncChallenge(assist,random);
+  for(const a of SYNC_AXES){for(const wave of [target,value]){assert.ok(wave[a.key]>=a.min&&wave[a.key]<=a.max);assert.ok(Math.abs(wave[a.key]/a.step-Math.round(wave[a.key]/a.step))<1e-8)}assert.notEqual(value[a.key],target[a.key]);}
+  assert.ok(syncMatch(target,value,assist)<SYNC_THRESHOLD);assert.equal(syncMatch(target,target,assist),100);
+  assert.ok(SYNC_AXES.every(a=>axisMatch(target,target,a.key,assist)));
+ }
+});
+test('signal match responds to each control; last two minutes increase tolerance',()=>{
+ const target={frequency:2,amplitude:64,phase:0},value={frequency:2.2,amplitude:70,phase:9};
+ assert.ok(syncMatch(target,value)<90);assert.ok(syncMatch(target,value,true)>=90);
+ assert.equal(isSyncAssist(120001),false);assert.equal(isSyncAssist(120000),true);assert.equal(isSyncAssist(1),true);
+ assert.equal(syncMatch({frequency:1,amplitude:100,phase:-90},{frequency:4,amplitude:20,phase:90}),0);
+ for(const a of SYNC_AXES){const changed={...target,[a.key]:value[a.key]};assert.ok(syncMatch(target,changed)<100);assert.notEqual(wavePath(target),wavePath(changed));}
+ assert.match(wavePath(target),/^M0\.00 /);assert.ok(wavePath(target).endsWith('640.00 90.00'));
+});
+test('successful signal sync hands off to existing one-time delayed mail delivery',()=>{
+ let s=advance(createSession(0),8000);const {target,value}=createSyncChallenge(false,()=>.5);
+ assert.ok(syncMatch(target,value)<SYNC_THRESHOLD);assert.equal(completeSync(s,'S04',{target,value},9000),s);assert.ok(!s.decodingSignals.S04);
+ assert.equal(syncMatch(target,target),100);s=completeSync(s,'S04',{target,value:target},9000);assert.equal(s.decodingSignals.S04,9900);
+ assert.ok(!advance(s,9899).deliveredMailIds.includes('mail-S04'));
+ s=advance(s,9900);assert.equal(s.deliveredMailIds.filter(id=>id==='mail-S04').length,1);assert.equal(advance(s,12000).deliveredMailIds.filter(id=>id==='mail-S04').length,1);
+});
