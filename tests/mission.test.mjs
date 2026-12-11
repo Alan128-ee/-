@@ -16,7 +16,7 @@ test('independent codes, idempotency and success',()=>{
 });
 test('five ordered initial letters, ambient timing',()=>{
  let s=createSession(0);assert.deepEqual(s.deliveredMailIds,['F01','F02','F03','F04','F05']);
- assert.equal(config.initialMail[0].hiddenWord,'профилей');
+ assert.equal(config.initialMail[0].hiddenWord,'канале');
  s=advance(s,44999);assert.equal(s.deliveredMailIds.length,5);
  s=advance(s,45000);assert.equal(s.deliveredMailIds.at(-1),'F06');
  s=advance(s,135000);assert.equal(s.deliveredMailIds.at(-1),'F07');
@@ -85,4 +85,23 @@ test('successful signal sync hands off to existing one-time delayed mail deliver
  assert.equal(syncMatch(target,target),100);s=completeSync(s,'S04',{target,value:target},9000);assert.equal(s.decodingSignals.S04,9900);
  assert.ok(!advance(s,9899).deliveredMailIds.includes('mail-S04'));
  s=advance(s,9900);assert.equal(s.deliveredMailIds.filter(id=>id==='mail-S04').length,1);assert.equal(advance(s,12000).deliveredMailIds.filter(id=>id==='mail-S04').length,1);
+});
+
+test('new narrative links, picture-only signal, independent clue groups',()=>{
+ const first=config.initialMail[0];
+ assert.equal(first.source,'telegram');assert.ok(first.body.includes(first.hiddenWord));
+ assert.equal(config.sources.telegram,'https://t.me/Liza_i_other');
+ assert.equal(config.sources.github,'https://github.com/Liza-pixel00/north-station-log');
+ assert.equal(config.signals.find(x=>x.id==='S04').mail.source,'github');
+ const dog=config.signals.find(x=>x.id==='S03');assert.equal(dog.mail.image,'dog');assert.equal(dog.mail.body,'');assert.equal(dog.group,undefined);
+ for(const id of ['S01','S02','S06','S08'])assert.equal(config.signals.find(x=>x.id===id).group,'telegram-text');
+ for(const id of ['S05','S07','S09'])assert.equal(config.signals.find(x=>x.id===id).group,'git-text');
+ assert.match(config.signals.find(x=>x.id==='S08').mail.body,/по-русски/);
+});
+test('fresh mission clears progress after either final status',()=>{
+ const victory=accept(accept(createSession(0),0,1000),1,2000),failure=advance(createSession(0),600000);
+ for(const finished of [victory,failure]){
+  assert.notEqual(finished.status,'active');const next=createSession(finished.finish+1000);
+  assert.equal(next.status,'active');assert.deepEqual(next.solved,[false,false]);assert.equal(next.end-next.start,600000);assert.equal(next.revealedLink,false);assert.deepEqual(next.decodedSignals,[]);assert.deepEqual(next.deliveredMailIds,['F01','F02','F03','F04','F05']);
+ }
 });
